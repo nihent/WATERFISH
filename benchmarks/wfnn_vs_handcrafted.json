@@ -1,0 +1,88 @@
+{
+  "timestamp_utc": "2026-12-30T06:43:44.635886+00:00",
+  "engine1": {
+    "name": "WATERFISH-WFNNv1",
+    "path": "./build-native/waterfish",
+    "options": {
+      "EvalFile": "networks/wfnn-v1-baseline.wfnn"
+    }
+  },
+  "engine2": {
+    "name": "WATERFISH-Handcrafted",
+    "path": "./build-native/waterfish",
+    "options": {}
+  },
+  "time_control": "movetime 80ms",
+  "games": 8,
+  "w_d_l_for_engine1": [
+    0,
+    0,
+    8
+  ],
+  "stats": {
+    "score": 0.0,
+    "elo": -Infinity,
+    "ci95": null,
+    "draw_rate": 0.0
+  },
+  "sprt_llr_0_10": -0.234,
+  "elapsed_sec": 17.54,
+  "results": [
+    {
+      "pair": 1,
+      "white": "WATERFISH-WFNNv1",
+      "result": "0-1",
+      "reason": "mate_adjudication",
+      "plies": 38
+    },
+    {
+      "pair": 1,
+      "white": "WATERFISH-Handcrafted",
+      "result": "1-0",
+      "reason": "mate_adjudication",
+      "plies": 35
+    },
+    {
+      "pair": 2,
+      "white": "WATERFISH-WFNNv1",
+      "result": "0-1",
+      "reason": "mate_adjudication",
+      "plies": 36
+    },
+    {
+      "pair": 2,
+      "white": "WATERFISH-Handcrafted",
+      "result": "1-0",
+      "reason": "mate_adjudication",
+      "plies": 65
+    },
+    {
+      "pair": 3,
+      "white": "WATERFISH-WFNNv1",
+      "result": "0-1",
+      "reason": "mate_adjudication",
+      "plies": 56
+    },
+    {
+      "pair": 3,
+      "white": "WATERFISH-Handcrafted",
+      "result": "1-0",
+      "reason": "mate_adjudication",
+      "plies": 43
+    },
+    {
+      "pair": 4,
+      "white": "WATERFISH-WFNNv1",
+      "result": "0-1",
+      "reason": "mate_adjudication",
+      "plies": 54
+    },
+    {
+      "pair": 4,
+      "white": "WATERFISH-Handcrafted",
+      "result": "1-0",
+      "reason": "mate_adjudication",
+      "plies": 49
+    }
+  ]
+}

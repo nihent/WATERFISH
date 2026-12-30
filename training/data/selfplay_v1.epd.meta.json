@@ -1,0 +1,11 @@
+{
+  "source": "WATERFISH self-play (handcrafted tapered eval + search)",
+  "engine_path": "./build-native/waterfish",
+  "games": 120,
+  "search_depth": 3,
+  "seed": 20261230,
+  "raw_samples": 8713,
+  "unique_positions": 8356,
+  "elapsed_sec": 8.59,
+  "license": "Original generated data \u2014 MIT License (WATERFISH Project)"
+}

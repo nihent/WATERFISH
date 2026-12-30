@@ -1,0 +1,13 @@
+{
+  "timestamp_utc": "2026-12-30T06:40:02.411245+00:00",
+  "engine": "./build-native/waterfish",
+  "version": "WATERFISH 0.2.0",
+  "simd": "AVX2",
+  "platform": "Linux-6.18.65-x86_64-with-glibc2.39",
+  "processor": "x86_64",
+  "depth": 9,
+  "bench_time_ms": 417,
+  "wall_time_ms": 621.1,
+  "nodes": 1054328,
+  "nps": 2528364
+}

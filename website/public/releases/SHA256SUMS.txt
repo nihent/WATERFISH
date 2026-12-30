@@ -1,0 +1,4 @@
+3d3a93757ae4f2cd4e1cece0f4a2732c20fa1122583260392c410041b54c085c  linux/waterfish-0.2.0-linux-x86_64-avx2.tar.gz
+2f375b75db6bce63fb19b9df89bffa9b40188f307aa663d03300fbb5aeee110e  linux/waterfish-0.2.0-linux-x86_64-generic.tar.gz
+6bb2273a02ff0ae01cc5b774106771c796ff5f8744a2c27afd455f04f7eda5a4  windows/waterfish-0.2.0-windows-x86_64-avx2.zip
+006fd06b1c536f0ca7d929aa7dfa2869ff487aabf4ca91d208405237f463e2f0  windows/waterfish-0.2.0-windows-x86_64-generic.zip

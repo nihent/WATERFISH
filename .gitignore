@@ -1,0 +1,29 @@
+# Build artifacts
+build*/
+cmake-build-*/
+*.o
+*.a
+*.exe
+*.wasm
+!website/public/engines/*.wasm
+!website/public/engines/*.js
+
+# Node / website
+website/node_modules/
+website/dist/
+
+# Python / training
+__pycache__/
+*.pyc
+.pytest_cache/
+training/data/*.bin
+training/data/*.epd
+training/data/*.pgn
+training/models/*.pt
+training/models/*.ckpt
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

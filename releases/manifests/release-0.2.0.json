@@ -1,0 +1,45 @@
+{
+  "version": "0.2.0",
+  "release_date": "2026-12-30",
+  "license": "MIT",
+  "builds": [
+    {
+      "id": "win-generic",
+      "platform": "Windows x86-64",
+      "cpu_tier": "Generic x86-64 (safe baseline)",
+      "file": "windows/waterfish-0.2.0-windows-x86_64-generic.zip",
+      "size": "1.1 MB",
+      "sha256": "006fd06b1c536f0ca7d929aa7dfa2869ff487aabf4ca91d208405237f463e2f0"
+    },
+    {
+      "id": "win-avx2",
+      "platform": "Windows x86-64",
+      "cpu_tier": "AVX2 + SSE4.1 + POPCNT",
+      "file": "windows/waterfish-0.2.0-windows-x86_64-avx2.zip",
+      "size": "1.1 MB",
+      "sha256": "6bb2273a02ff0ae01cc5b774106771c796ff5f8744a2c27afd455f04f7eda5a4"
+    },
+    {
+      "id": "linux-generic",
+      "platform": "Linux x86-64",
+      "cpu_tier": "Generic x86-64 (safe baseline)",
+      "file": "linux/waterfish-0.2.0-linux-x86_64-generic.tar.gz",
+      "size": "339 KB",
+      "sha256": "2f375b75db6bce63fb19b9df89bffa9b40188f307aa663d03300fbb5aeee110e"
+    },
+    {
+      "id": "linux-avx2",
+      "platform": "Linux x86-64",
+      "cpu_tier": "AVX2 + SSE4.1 + POPCNT",
+      "file": "linux/waterfish-0.2.0-linux-x86_64-avx2.tar.gz",
+      "size": "342 KB",
+      "sha256": "3d3a93757ae4f2cd4e1cece0f4a2732c20fa1122583260392c410041b54c085c"
+    }
+  ],
+  "macos": "Build from source via CMake or GitHub Actions CI (.github/workflows/ci.yml); prebuilt macOS binaries are not bundled in this Linux build environment.",
+  "network": {
+    "file": "wfnn-v1-baseline.wfnn",
+    "format": "WFNN v1 (768 -> 256x2 -> SCReLU -> 1)",
+    "bytes": 394860
+  }
+}

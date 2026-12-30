@@ -1,0 +1,58 @@
+{
+  "timestamp_utc": "2026-12-30T06:44:08.744416+00:00",
+  "engine1": {
+    "name": "WATERFISH-0.2.0",
+    "path": "./build-native/waterfish",
+    "options": {}
+  },
+  "engine2": {
+    "name": "Stockfish-16",
+    "path": "/usr/games/stockfish",
+    "options": {}
+  },
+  "time_control": "movetime 80ms",
+  "games": 4,
+  "w_d_l_for_engine1": [
+    0,
+    0,
+    4
+  ],
+  "stats": {
+    "score": 0.0,
+    "elo": -Infinity,
+    "ci95": null,
+    "draw_rate": 0.0
+  },
+  "sprt_llr_0_10": -0.117,
+  "elapsed_sec": 23.3,
+  "results": [
+    {
+      "pair": 1,
+      "white": "WATERFISH-0.2.0",
+      "result": "0-1",
+      "reason": "mate_adjudication",
+      "plies": 80
+    },
+    {
+      "pair": 1,
+      "white": "Stockfish-16",
+      "result": "1-0",
+      "reason": "mate_adjudication",
+      "plies": 123
+    },
+    {
+      "pair": 2,
+      "white": "WATERFISH-0.2.0",
+      "result": "0-1",
+      "reason": "mate_adjudication",
+      "plies": 114
+    },
+    {
+      "pair": 2,
+      "white": "Stockfish-16",
+      "result": "1-0",
+      "reason": "mate_adjudication",
+      "plies": 43
+    }
+  ]
+}

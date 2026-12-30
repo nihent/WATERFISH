@@ -1,0 +1,63 @@
+name: WATERFISH CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  linux-build-and-test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: sudo apt-get update && sudo apt-get install -y ninja-build libgtest-dev
+      - name: Configure & Build (AVX2)
+        run: |
+          cmake -S engine -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DWATERFISH_ARCH=avx2
+          cmake --build build -j
+      - name: Run GoogleTest & Perft
+        run: ctest --test-dir build --output-on-failure
+      - name: Run UCI Integration Tests
+        run: python3 tests/test_uci_integration.py ./build/waterfish
+
+  windows-build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure & Build
+        run: |
+          cmake -S engine -B build -DCMAKE_BUILD_TYPE=Release -DWATERFISH_ARCH=generic -DWATERFISH_BUILD_TESTS=OFF
+          cmake --build build --config Release
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: waterfish-windows-x86_64-generic
+          path: build/Release/waterfish.exe
+
+  macos-arm64-build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure & Build
+        run: |
+          cmake -S engine -B build -DCMAKE_BUILD_TYPE=Release -DWATERFISH_ARCH=generic -DWATERFISH_BUILD_TESTS=OFF
+          cmake --build build -j
+      - name: Upload macOS artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: waterfish-macos-arm64
+          path: build/waterfish
+
+  website-build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build Website
+        working-directory: website
+        run: |
+          npm ci || npm install
+          npm run build
