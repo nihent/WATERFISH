@@ -83,3 +83,42 @@ TEST(SearchTest, LazySMPMultiThreadReturnsLegalMove) {
     ASSERT_TRUE(done.load());
     EXPECT_TRUE(movegen::is_move_legal(pos, best));
 }
+
+TEST(SearchTest, InfiniteWaitsUntilStop) {
+    Position pos;
+    // Trivial mate-in-1 where search finishes quickly even at high depth
+    ASSERT_TRUE(pos.set_fen("6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1"));
+    ThreadPool pool;
+    SearchLimits limits;
+    limits.infinite = true;
+    limits.depth = 6;
+    SearchConfig cfg;
+
+    std::atomic<bool> done{false};
+    Move best = MOVE_NONE;
+    pool.start_search(pos, limits, cfg, nullptr, [&](Move m, Move) {
+        best = m;
+        done.store(true);
+    });
+    std::this_thread::sleep_for(std::chrono::milliseconds(80));
+    EXPECT_FALSE(done.load()) << "go infinite must wait for explicit stop before emitting bestmove";
+    pool.stop();
+    pool.wait();
+    ASSERT_TRUE(done.load());
+    EXPECT_EQ(best.to_uci(), "a1a8");
+}
+
+TEST(SearchTest, TacticalPromotionAndStalemateAvoidance) {
+    Position pos;
+    // White to promote pawn d7-d8=Q (avoiding stalemate / winning cleanly)
+    ASSERT_TRUE(pos.set_fen("8/3P3k/8/8/8/8/8/4K3 w - - 0 1"));
+    ThreadPool pool;
+    SearchLimits limits;
+    limits.depth = 5;
+    SearchConfig cfg;
+    auto res = pool.search_sync(pos, limits, cfg);
+    EXPECT_TRUE(movegen::is_move_legal(pos, res.best_move));
+    EXPECT_TRUE(res.best_move.to_uci() == "d7d8q" || res.best_move.to_uci() == "d7d8r");
+    EXPECT_GT(res.score, 400);
+}
+

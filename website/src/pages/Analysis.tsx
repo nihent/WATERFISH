@@ -13,9 +13,46 @@ import {
 import { Chessboard } from '../components/Chessboard';
 import { EvalGraph } from '../components/EvalGraph';
 import { EvaluationBar } from '../components/EvaluationBar';
-import { EngineStatus, ParsedInfo } from '../engine/engine-types';
+import { LiveSearchStats, ThinkingSettingsPanel } from '../components/ThinkingSettingsPanel';
+import { EngineCapabilities, EngineStatus, ParsedInfo } from '../engine/engine-types';
+import {
+  DEFAULT_ANALYSIS_SETTINGS,
+  ThinkingSettings,
+  buildGoCommand,
+  loadSavedSettings,
+  saveSettings,
+} from '../engine/thinking-modes';
 import { formatScore } from '../engine/uci-parser';
 import { WaterfishClient } from '../engine/waterfish.client';
+
+const STORAGE_KEY = 'waterfish.analysis.settings.v1';
+
+const EMPTY_STATS: LiveSearchStats = {
+  depth: 0,
+  seldepth: 0,
+  nodes: 0,
+  nps: 0,
+  elapsedMs: 0,
+  score: null,
+  bestMove: '',
+  pvSan: '',
+  hashfull: 0,
+};
+
+function renderPvSan(fen: string, pv: string[]): string {
+  try {
+    const c = new Chess(fen);
+    const out: string[] = [];
+    for (const u of pv.slice(0, 10)) {
+      const mv = c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || undefined });
+      if (!mv) break;
+      out.push(mv.san);
+    }
+    return out.join(' ');
+  } catch {
+    return pv.slice(0, 10).join(' ');
+  }
+}
 
 export const Analysis: React.FC = () => {
   const [fens, setFens] = useState<string[]>([new Chess().fen()]);
@@ -27,80 +64,139 @@ export const Analysis: React.FC = () => {
   const [pgnInput, setPgnInput] = useState('');
   const [inputErr, setInputErr] = useState<string | null>(null);
 
-  const [multipv, setMultipv] = useState(3);
-  const [searchDepth, setSearchDepth] = useState(8);
-  const [useNnue, setUseNnue] = useState(false);
+  const [settings, setSettings] = useState<ThinkingSettings>(() =>
+    loadSavedSettings(STORAGE_KEY, DEFAULT_ANALYSIS_SETTINGS)
+  );
   const [nnueAvailable, setNnueAvailable] = useState(false);
   const [status, setStatus] = useState<EngineStatus>('loading');
   const [lines, setLines] = useState<Record<number, ParsedInfo>>({});
+  const [stats, setStats] = useState<LiveSearchStats>(EMPTY_STATS);
+  const [capabilities, setCapabilities] = useState<EngineCapabilities>({
+    wasmThreadsSupported: false,
+    maxThreads: 1,
+    hardwareConcurrency: typeof navigator !== 'undefined' ? navigator.hardwareConcurrency || 1 : 1,
+    crossOriginIsolated: false,
+    simdBackend: 'SCALAR (WASM)',
+  });
   const [evalHistory, setEvalHistory] = useState<Array<number | null>>([null]);
   const [copyMsg, setCopyMsg] = useState<string | null>(null);
 
   const clientRef = useRef<WaterfishClient | null>(null);
   const currentFenRef = useRef(fens[0]);
   const plyRef = useRef(0);
+  const searchStartRef = useRef(0);
+  const activeSearchIdRef = useRef(0);
 
   const currentFen = fens[plyIndex] ?? new Chess().fen();
   currentFenRef.current = currentFen;
   plyRef.current = plyIndex;
 
   useEffect(() => {
+    saveSettings(STORAGE_KEY, settings);
+    clientRef.current?.setHash(settings.hashMb);
+  }, [settings]);
+
+  useEffect(() => {
     const client = new WaterfishClient({
       onStatus: setStatus,
       onNnueStatus: setNnueAvailable,
-      onInfo: (info) => {
-        const turn = new Chess(currentFenRef.current).turn();
+      onCapabilities: setCapabilities,
+      onInfo: (info, searchId) => {
+        if (searchId !== activeSearchIdRef.current) return;
+        const curFen = currentFenRef.current;
+        const turn = new Chess(curFen).turn();
         const sign = turn === 'w' ? 1 : -1;
+        const normScore = info.score
+          ? { type: info.score.type, value: info.score.value * sign }
+          : null;
         const normalized: ParsedInfo = {
           ...info,
-          score: { type: info.score.type, value: info.score.value * sign },
+          score: normScore,
         };
-        setLines((prev) => ({ ...prev, [info.multipv]: normalized }));
+        if (normScore && info.pv.length > 0) {
+          setLines((prev) => ({ ...prev, [info.multipv]: normalized }));
+        }
         if (info.multipv === 1) {
-          const cp =
-            normalized.score.type === 'mate'
-              ? normalized.score.value > 0
-                ? 600
-                : -600
-              : normalized.score.value;
-          const idx = plyRef.current;
-          setEvalHistory((prev) => {
-            const next = [...prev];
-            next[idx] = cp;
-            return next;
-          });
+          setStats((prev) => ({
+            depth: info.depth || prev.depth,
+            seldepth: info.seldepth || prev.seldepth,
+            nodes: info.nodes || prev.nodes,
+            nps: info.nps || prev.nps,
+            elapsedMs: info.timeMs || Math.max(0, performance.now() - searchStartRef.current),
+            score: normScore ?? prev.score,
+            bestMove: info.pv[0] ?? prev.bestMove,
+            pvSan: info.pv.length > 0 ? renderPvSan(curFen, info.pv) : prev.pvSan,
+            hashfull: info.hashfull,
+            currmove: info.currmove,
+          }));
+          if (normScore) {
+            const cp =
+              normScore.type === 'mate'
+                ? normScore.value > 0
+                  ? 600
+                  : -600
+                : normScore.value;
+            const idx = plyRef.current;
+            setEvalHistory((prev) => {
+              const next = [...prev];
+              next[idx] = cp;
+              return next;
+            });
+          }
         }
       },
       onError: (e) => setInputErr(e),
     });
     clientRef.current = client;
-    client.init(true).catch((e) => setInputErr(String(e)));
-    return () => client.dispose();
+    client.init(true, settings.hashMb).catch((e) => setInputErr(String(e)));
+    return () => {
+      activeSearchIdRef.current++;
+      client.dispose();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Smooth elapsed wall-clock timer during analysis
+  useEffect(() => {
+    if (status !== 'searching') return;
+    const id = window.setInterval(() => {
+      const elapsed = Math.max(0, performance.now() - searchStartRef.current);
+      setStats((prev) => ({ ...prev, elapsedMs: elapsed }));
+    }, 200);
+    return () => window.clearInterval(id);
+  }, [status]);
+
+  const stopAnalysis = useCallback(async () => {
+    activeSearchIdRef.current++;
+    await clientRef.current?.stop();
   }, []);
 
   const runAnalysis = useCallback(
     async (fen: string) => {
       setLines({});
+      setStats(EMPTY_STATS);
       setInputErr(null);
+      activeSearchIdRef.current++;
       await clientRef.current?.stop();
-      clientRef.current?.search({
+      searchStartRef.current = performance.now();
+      const goCommand = buildGoCommand(settings);
+      const sid = await clientRef.current?.search({
         fen,
-        goCommand: `go depth ${searchDepth}`,
-        multipv,
-        useNnue: useNnue && nnueAvailable,
+        goCommand,
+        multipv: settings.multipv,
+        useNnue: settings.useNnue && nnueAvailable,
+        hashMb: settings.hashMb,
       });
+      if (typeof sid === 'number') activeSearchIdRef.current = sid;
     },
-    [searchDepth, multipv, useNnue, nnueAvailable]
+    [settings, nnueAvailable]
   );
-
-  const stopAnalysis = async () => {
-    await clientRef.current?.stop();
-  };
 
   const handleBoardMove = (from: string, to: string, promotion?: string): boolean => {
     const c = new Chess(currentFen);
     const mv = c.move({ from, to, promotion: promotion || undefined });
     if (!mv) return false;
+    if (status === 'searching') void stopAnalysis();
     const nextFens = [...fens.slice(0, plyIndex + 1), c.fen()];
     const nextSans = [...sans.slice(0, plyIndex), mv.san];
     const nextLast = [...lastMoves.slice(0, plyIndex + 1), { from, to }];
@@ -112,12 +208,14 @@ export const Analysis: React.FC = () => {
     setPlyIndex(nextFens.length - 1);
     setFenInput(c.fen());
     setLines({});
+    setStats(EMPTY_STATS);
     return true;
   };
 
-  const loadFen = () => {
+  const loadFen = async () => {
     try {
       const c = new Chess(fenInput.trim());
+      if (status === 'searching') await stopAnalysis();
       setFens([c.fen()]);
       setSans([]);
       setLastMoves([null]);
@@ -125,15 +223,17 @@ export const Analysis: React.FC = () => {
       setPlyIndex(0);
       setInputErr(null);
       setLines({});
+      setStats(EMPTY_STATS);
     } catch {
       setInputErr('Invalid FEN string. Check piece placement, side, castling, and en-passant fields.');
     }
   };
 
-  const loadPgn = () => {
+  const loadPgn = async () => {
     try {
       const c = new Chess();
       c.loadPgn(pgnInput.trim());
+      if (status === 'searching') await stopAnalysis();
       const verbose = c.history({ verbose: true });
       const replay = new Chess();
       const newFens = [replay.fen()];
@@ -153,6 +253,7 @@ export const Analysis: React.FC = () => {
       setFenInput(replay.fen());
       setInputErr(null);
       setLines({});
+      setStats(EMPTY_STATS);
     } catch {
       setInputErr('Failed to parse PGN. Paste standard algebraic notation with valid moves.');
     }
@@ -167,11 +268,13 @@ export const Analysis: React.FC = () => {
     setTimeout(() => setCopyMsg(null), 2000);
   };
 
-  const goTo = (idx: number) => {
+  const goTo = async (idx: number) => {
+    if (status === 'searching') await stopAnalysis();
     const clamped = Math.max(0, Math.min(fens.length - 1, idx));
     setPlyIndex(clamped);
     setFenInput(fens[clamped]);
     setLines({});
+    setStats(EMPTY_STATS);
   };
 
   const topLine = lines[1];
@@ -180,33 +283,18 @@ export const Analysis: React.FC = () => {
     [lines]
   );
 
-  const renderPvSan = (fen: string, pv: string[]) => {
-    try {
-      const c = new Chess(fen);
-      const out: string[] = [];
-      for (const u of pv.slice(0, 8)) {
-        const mv = c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || undefined });
-        if (!mv) break;
-        out.push(mv.san);
-      }
-      return out.join(' ');
-    } catch {
-      return pv.slice(0, 8).join(' ');
-    }
-  };
-
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-white">Analysis Board</h1>
           <p className="text-sm text-zinc-400">
-            MultiPV search, principal variations, FEN/PGN import-export, and evaluation history.
+            Depth 1–24, custom time/node limits, infinite analysis, MultiPV, and live search statistics.
           </p>
         </div>
         <div className="flex gap-2">
           {status === 'searching' ? (
-            <button onClick={stopAnalysis} className="btn-secondary">
+            <button onClick={stopAnalysis} className="btn-secondary border-rose-500/40 bg-rose-950/30 text-rose-200 hover:bg-rose-900/40">
               <Square className="h-3.5 w-3.5 fill-current" /> Stop
             </button>
           ) : (
@@ -238,7 +326,7 @@ export const Analysis: React.FC = () => {
         {/* Board */}
         <div className="flex gap-3 lg:col-span-6">
           <div className="hidden sm:block">
-            <EvaluationBar score={topLine ? topLine.score : null} orientation={orientation} />
+            <EvaluationBar score={topLine?.score ?? null} orientation={orientation} />
           </div>
           <div className="flex-1 space-y-3">
             <Chessboard
@@ -264,84 +352,33 @@ export const Analysis: React.FC = () => {
                 <ChevronLast className="h-4 w-4" />
               </button>
             </div>
+            <EvalGraph values={evalHistory} activeIndex={plyIndex} onSelect={(i) => void goTo(i)} />
           </div>
         </div>
 
         {/* Engine Panel */}
         <div className="space-y-4 lg:col-span-6">
-          <div className="panel grid grid-cols-2 gap-3 p-4 sm:grid-cols-4 font-mono text-xs">
-            <div>
-              <div className="text-zinc-500">Depth / Sel</div>
-              <div className="mt-0.5 text-sm font-semibold text-white">
-                {topLine ? `${topLine.depth}/${topLine.seldepth}` : '—'}
-              </div>
-            </div>
-            <div>
-              <div className="text-zinc-500">Nodes</div>
-              <div className="mt-0.5 text-sm font-semibold text-white">
-                {topLine ? topLine.nodes.toLocaleString() : '—'}
-              </div>
-            </div>
-            <div>
-              <div className="text-zinc-500">NPS</div>
-              <div className="mt-0.5 text-sm font-semibold text-accentbright">
-                {topLine ? `${(topLine.nps / 1000).toFixed(0)}k` : '—'}
-              </div>
-            </div>
-            <div>
-              <div className="text-zinc-500">Time</div>
-              <div className="mt-0.5 text-sm font-semibold text-white">
-                {topLine ? `${topLine.timeMs}ms` : '—'}
-              </div>
-            </div>
-          </div>
+          <ThinkingSettingsPanel
+            settings={settings}
+            onChange={setSettings}
+            status={status}
+            capabilities={capabilities}
+            nnueAvailable={nnueAvailable}
+            stats={stats}
+            onStop={stopAnalysis}
+            onClearHash={() => clientRef.current?.clearHash()}
+            showMultiPv={true}
+            allowInfiniteToggle={true}
+          />
 
-          <div className="panel space-y-3 p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-medium uppercase tracking-wider text-zinc-400">
-                Principal Variations
-              </span>
-              <div className="flex items-center gap-3 text-xs text-zinc-300">
-                <label className="flex items-center gap-1.5">
-                  MultiPV
-                  <select
-                    value={multipv}
-                    onChange={(e) => setMultipv(Number(e.target.value))}
-                    className="rounded border border-line bg-obsidian px-2 py-0.5 font-mono"
-                  >
-                    {[1, 2, 3, 4, 5].map((n) => (
-                      <option key={n} value={n}>{n}</option>
-                    ))}
-                  </select>
-                </label>
-                <label className="flex items-center gap-1.5">
-                  Depth
-                  <select
-                    value={searchDepth}
-                    onChange={(e) => setSearchDepth(Number(e.target.value))}
-                    className="rounded border border-line bg-obsidian px-2 py-0.5 font-mono"
-                  >
-                    {[4, 6, 8, 10, 12].map((d) => (
-                      <option key={d} value={d}>{d}</option>
-                    ))}
-                  </select>
-                </label>
-                <label className="flex items-center gap-1.5">
-                  <input
-                    type="checkbox"
-                    checked={useNnue}
-                    disabled={!nnueAvailable}
-                    onChange={(e) => setUseNnue(e.target.checked)}
-                    className="accent-blue-500"
-                  />
-                  NNUE
-                </label>
-              </div>
-            </div>
+          <div className="panel space-y-2.5 p-4">
+            <span className="text-xs font-medium uppercase tracking-wider text-zinc-400">
+              Principal Variations (MultiPV {settings.multipv})
+            </span>
 
             <div className="space-y-1.5">
               {sortedLines.length === 0 ? (
-                <p className="py-3 text-xs text-zinc-500">
+                <p className="py-2 text-xs text-zinc-500">
                   Press Analyze to compute WATERFISH evaluations and candidate lines.
                 </p>
               ) : (
@@ -350,17 +387,16 @@ export const Analysis: React.FC = () => {
                     key={ln.multipv}
                     className="flex items-start gap-3 rounded-lg border border-line bg-obsidian px-3 py-2 font-mono text-xs"
                   >
-                    <span className="min-w-[3.2rem] font-semibold text-accentbright">
-                      {formatScore(ln.score)}
+                    <span className="min-w-[3.4rem] font-semibold text-accentbright">
+                      {ln.score ? formatScore(ln.score) : '—'}
                     </span>
+                    <span className="min-w-[2.4rem] text-zinc-500">d{ln.depth}</span>
                     <span className="text-zinc-200">{renderPvSan(currentFen, ln.pv)}</span>
                   </div>
                 ))
               )}
             </div>
           </div>
-
-          <EvalGraph values={evalHistory} activeIndex={plyIndex} onSelect={goTo} />
 
           {/* FEN & PGN */}
           <div className="panel space-y-3 p-4">
@@ -372,7 +408,7 @@ export const Analysis: React.FC = () => {
                   onChange={(e) => setFenInput(e.target.value)}
                   className="flex-1 rounded-lg border border-line bg-obsidian px-3 py-1.5 font-mono text-xs text-zinc-100 focus:border-accent focus:outline-none"
                 />
-                <button onClick={loadFen} className="btn-secondary py-1.5 text-xs">
+                <button onClick={() => void loadFen()} className="btn-secondary py-1.5 text-xs">
                   Load
                 </button>
               </div>
@@ -391,7 +427,7 @@ export const Analysis: React.FC = () => {
                 placeholder="1. e4 e5 2. Nf3 Nc6 3. Bb5 ..."
                 className="w-full rounded-lg border border-line bg-obsidian px-3 py-1.5 font-mono text-xs text-zinc-100 focus:border-accent focus:outline-none"
               />
-              <button onClick={loadPgn} className="btn-secondary py-1.5 text-xs">
+              <button onClick={() => void loadPgn()} className="btn-secondary py-1.5 text-xs">
                 Import PGN
               </button>
             </div>

@@ -2,6 +2,7 @@
 let wfModule = null;
 let wfSend = null;
 let ready = false;
+let activeSearchId = 0;
 
 self.onmessage = async (event) => {
   const msg = event.data || {};
@@ -16,12 +17,16 @@ self.onmessage = async (event) => {
       });
 
       wfModule.onWaterfishLine = (line) => {
-        self.postMessage({ type: 'line', line });
+        self.postMessage({ type: 'line', line, searchId: activeSearchId });
       };
 
       wfModule._wf_init();
       wfSend = wfModule.cwrap('wf_command', null, ['string']);
       wfSend('uci');
+
+      if (typeof msg.hashMb === 'number' && msg.hashMb >= 8 && msg.hashMb <= 128) {
+        wfSend('setoption name Hash value ' + Math.floor(msg.hashMb));
+      }
 
       if (msg.loadNnue) {
         try {
@@ -60,7 +65,12 @@ self.onmessage = async (event) => {
         self.postMessage({ type: 'error', error: 'Engine not initialized' });
         return;
       }
-      const { fen, moves, goCommand, multipv, useNnue } = msg;
+      const { fen, moves, goCommand, multipv, useNnue, hashMb, searchId } = msg;
+      activeSearchId = typeof searchId === 'number' ? searchId : activeSearchId + 1;
+
+      if (typeof hashMb === 'number' && hashMb >= 8 && hashMb <= 128) {
+        wfSend('setoption name Hash value ' + Math.floor(hashMb));
+      }
       wfSend('setoption name MultiPV value ' + (multipv || 1));
       wfSend('setoption name Use NNUE value ' + (useNnue ? 'true' : 'false'));
       if (fen) {
@@ -76,8 +86,9 @@ self.onmessage = async (event) => {
         }
         wfSend(posCmd);
       }
-      wfSend(goCommand || 'go depth 8');
-      self.postMessage({ type: 'search_done' });
+      // Run the exact UCI go command requested (no artificial timeout!)
+      wfSend(goCommand || 'go depth 24');
+      self.postMessage({ type: 'search_done', searchId: activeSearchId });
     }
   } catch (err) {
     self.postMessage({ type: 'error', error: err instanceof Error ? err.message : String(err) });

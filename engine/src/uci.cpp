@@ -97,6 +97,12 @@ std::string UCI::format_info(const SearchInfo& info) {
         << " nps " << info.nps
         << " hashfull " << info.hashfull
         << " time " << info.time_ms;
+    if (!info.currmove.is_none()) {
+        oss << " currmove " << info.currmove.to_uci();
+        if (info.currmovenumber > 0) {
+            oss << " currmovenumber " << info.currmovenumber;
+        }
+    }
     if (!info.pv.empty()) {
         oss << " pv";
         for (Move m : info.pv) {

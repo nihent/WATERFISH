@@ -7,12 +7,14 @@ export interface ParsedInfo {
   depth: number;
   seldepth: number;
   multipv: number;
-  score: EngineScore;
+  score: EngineScore | null;
   nodes: number;
   nps: number;
   hashfull: number;
   timeMs: number;
   pv: string[];
+  currmove?: string;
+  currmovenumber?: number;
 }
 
 export interface ParsedBestMove {
@@ -26,6 +28,15 @@ export interface SearchRequest {
   goCommand: string;
   multipv?: number;
   useNnue?: boolean;
+  hashMb?: number;
+}
+
+export interface EngineCapabilities {
+  wasmThreadsSupported: boolean;
+  maxThreads: number;
+  hardwareConcurrency: number;
+  crossOriginIsolated: boolean;
+  simdBackend: string;
 }
 
 export type EngineStatus = 'idle' | 'loading' | 'ready' | 'searching' | 'error';

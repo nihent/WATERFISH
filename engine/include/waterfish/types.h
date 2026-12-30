@@ -156,7 +156,7 @@ inline constexpr const char* STARTPOS_FEN =
     "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
 inline constexpr const char* ENGINE_NAME = "WATERFISH";
-inline constexpr const char* ENGINE_VERSION = "0.2.0";
+inline constexpr const char* ENGINE_VERSION = "0.3.0";
 inline constexpr const char* ENGINE_AUTHOR = "WATERFISH Project";
 
 }  // namespace waterfish

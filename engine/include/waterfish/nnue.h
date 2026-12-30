@@ -103,6 +103,7 @@ private:
     alignas(32) std::array<int16_t, HIDDEN_SIZE> ft_bias_{};
     alignas(32) std::array<int16_t, 2 * HIDDEN_SIZE> out_weight_{};
     int32_t out_bias_ = 0;
+    bool fast_madd_safe_ = false;
 };
 
 // Incremental accumulator stack bound to a Position via EvalObserver.

@@ -97,6 +97,14 @@ bool Network::load_from_memory(const uint8_t* data, size_t size, std::string* er
 
     std::memcpy(&out_bias_, payload + offset, sizeof(int32_t));
 
+    fast_madd_safe_ = true;
+    for (int16_t w : out_weight_) {
+        if (w < -127 || w > 127) {
+            fast_madd_safe_ = false;
+            break;
+        }
+    }
+
     char desc_buf[65]{};
     std::memcpy(desc_buf, hdr.description, 64);
     description_ = desc_buf;
@@ -164,6 +172,7 @@ void Network::init_untrained_test_network() {
     }
 
     flags_ = 0;  // explicitly NOT trained
+    fast_madd_safe_ = true;
     description_ = "UNTRAINED test network (structural verification only)";
     source_path_.clear();
     loaded_ = true;
@@ -266,39 +275,35 @@ Score Network::evaluate(const Accumulator& acc, Color stm) const {
     int64_t sum = 0;
 
 #if defined(__AVX2__)
-    const __m256i zero = _mm256_setzero_si256();
-    const __m256i vqa = _mm256_set1_epi16(static_cast<int16_t>(QA));
-    __m256i acc32 = _mm256_setzero_si256();
+    if (fast_madd_safe_) {
+        const __m256i zero = _mm256_setzero_si256();
+        const __m256i vqa = _mm256_set1_epi16(static_cast<int16_t>(QA));
+        __m256i acc32 = _mm256_setzero_si256();
 
-    for (size_t i = 0; i < HIDDEN_SIZE; i += 16) {
-        __m256i vu = _mm256_load_si256(reinterpret_cast<const __m256i*>(us + i));
-        vu = _mm256_min_epi16(_mm256_max_epi16(vu, zero), vqa);
-        __m256i wu = _mm256_load_si256(reinterpret_cast<const __m256i*>(w_us + i));
-        // (vu * wu) * vu fits inside int32 via madd_epi16 on pre-multiplied 16-bit pair:
-        // vu <= 255, |wu| <= 32767 -> vu*vu <= 65025 (doesn't fit signed int16!),
-        // so compute (vu * wu) in int16? No, widen for exactness!
-        __m256i u_lo = _mm256_cvtepi16_epi32(_mm256_castsi256_si128(vu));
-        __m256i u_hi = _mm256_cvtepi16_epi32(_mm256_extracti128_si256(vu, 1));
-        __m256i wu_lo = _mm256_cvtepi16_epi32(_mm256_castsi256_si128(wu));
-        __m256i wu_hi = _mm256_cvtepi16_epi32(_mm256_extracti128_si256(wu, 1));
-        acc32 = _mm256_add_epi32(acc32, _mm256_mullo_epi32(_mm256_mullo_epi32(u_lo, u_lo), wu_lo));
-        acc32 = _mm256_add_epi32(acc32, _mm256_mullo_epi32(_mm256_mullo_epi32(u_hi, u_hi), wu_hi));
+        for (size_t i = 0; i < HIDDEN_SIZE; i += 16) {
+            __m256i vu = _mm256_load_si256(reinterpret_cast<const __m256i*>(us + i));
+            vu = _mm256_min_epi16(_mm256_max_epi16(vu, zero), vqa);
+            __m256i wu = _mm256_load_si256(reinterpret_cast<const __m256i*>(w_us + i));
+            __m256i u_prod = _mm256_mullo_epi16(vu, wu);
+            acc32 = _mm256_add_epi32(acc32, _mm256_madd_epi16(u_prod, vu));
 
-        __m256i vt = _mm256_load_si256(reinterpret_cast<const __m256i*>(them + i));
-        vt = _mm256_min_epi16(_mm256_max_epi16(vt, zero), vqa);
-        __m256i wt = _mm256_load_si256(reinterpret_cast<const __m256i*>(w_them + i));
-        __m256i t_lo = _mm256_cvtepi16_epi32(_mm256_castsi256_si128(vt));
-        __m256i t_hi = _mm256_cvtepi16_epi32(_mm256_extracti128_si256(vt, 1));
-        __m256i wt_lo = _mm256_cvtepi16_epi32(_mm256_castsi256_si128(wt));
-        __m256i wt_hi = _mm256_cvtepi16_epi32(_mm256_extracti128_si256(wt, 1));
-        acc32 = _mm256_add_epi32(acc32, _mm256_mullo_epi32(_mm256_mullo_epi32(t_lo, t_lo), wt_lo));
-        acc32 = _mm256_add_epi32(acc32, _mm256_mullo_epi32(_mm256_mullo_epi32(t_hi, t_hi), wt_hi));
+            __m256i vt = _mm256_load_si256(reinterpret_cast<const __m256i*>(them + i));
+            vt = _mm256_min_epi16(_mm256_max_epi16(vt, zero), vqa);
+            __m256i wt = _mm256_load_si256(reinterpret_cast<const __m256i*>(w_them + i));
+            __m256i t_prod = _mm256_mullo_epi16(vt, wt);
+            acc32 = _mm256_add_epi32(acc32, _mm256_madd_epi16(t_prod, vt));
+        }
+        alignas(32) int32_t lanes[8];
+        _mm256_store_si256(reinterpret_cast<__m256i*>(lanes), acc32);
+        for (int i = 0; i < 8; ++i) sum += lanes[i];
+    } else {
+        for (size_t i = 0; i < HIDDEN_SIZE; ++i) {
+            int64_t vu = std::clamp<int64_t>(us[i], 0, QA);
+            int64_t vt = std::clamp<int64_t>(them[i], 0, QA);
+            sum += (vu * vu) * static_cast<int64_t>(w_us[i]);
+            sum += (vt * vt) * static_cast<int64_t>(w_them[i]);
+        }
     }
-    alignas(32) int32_t lanes[8];
-    _mm256_store_si256(reinterpret_cast<__m256i*>(lanes), acc32);
-    for (int i = 0; i < 8; ++i) sum += lanes[i];
-    // Note: if trained weights ever exceed int32 sum across lanes, fallback uses int64.
-    // Standard WFNN training bounds |out_weight| <= 127 so lane sum << 2^31.
 #else
     for (size_t i = 0; i < HIDDEN_SIZE; ++i) {
         int64_t vu = std::clamp<int64_t>(us[i], 0, QA);

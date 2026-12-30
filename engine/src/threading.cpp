@@ -101,20 +101,22 @@ void ThreadPool::start_search(const Position& pos,
         SearchWorker* main_worker = active_workers_[0].get();
         SearchResult res = main_worker->search(pos, limits, config, info_cb);
 
+        // Wait if UCI asked for infinite/ponder and search ended at MAX_PLY naturally
+        // BEFORE setting stop_flag_ = true (otherwise we would exit immediately!).
+        if ((limits.infinite || ponder_flag_.load(std::memory_order_relaxed)) &&
+            !stop_flag_.load(std::memory_order_relaxed)) {
+            while (!stop_flag_.load(std::memory_order_relaxed) &&
+                   (limits.infinite || ponder_flag_.load(std::memory_order_relaxed))) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(2));
+            }
+        }
+
         // Stop and join helper threads
         stop_flag_.store(true, std::memory_order_relaxed);
         for (auto& t : helper_threads_) {
             if (t.joinable()) t.join();
         }
         helper_threads_.clear();
-
-        // Wait if UCI asked for infinite/ponder and search ended at MAX_PLY naturally
-        if ((limits.infinite || ponder_flag_.load(std::memory_order_relaxed)) &&
-            !stop_flag_.load(std::memory_order_relaxed)) {
-            while (!stop_flag_.load(std::memory_order_relaxed)) {
-                std::this_thread::sleep_for(std::chrono::milliseconds(2));
-            }
-        }
 
         searching_.store(false, std::memory_order_release);
         if (bestmove_cb) bestmove_cb(res.best_move, res.ponder_move);

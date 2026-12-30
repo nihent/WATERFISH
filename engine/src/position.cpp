@@ -120,24 +120,22 @@ void Position::move_piece(Square from, Square to, bool notify) {
 
 void Position::update_check_and_pins(StateInfo& st) const {
     Color us = side_to_move_;
+    Color them = ~us;
     Square our_k = king_sq_[us];
-    st.checkers = is_ok(our_k) ? (attackers_to(our_k, occ_all_) & occ_[~us]) : 0;
+    st.checkers = is_ok(our_k) ? (attackers_to(our_k, occ_all_) & occ_[them]) : 0;
 
-    for (int ci = 0; ci < COLOR_NB; ++ci) {
-        Color c = Color(ci);
-        Square ksq = king_sq_[c];
-        st.pinned[c] = 0;
-        if (!is_ok(ksq)) continue;
-        Color them = ~c;
-        Bitboard snipers =
-            ((bitboards::rook_attacks(ksq, 0) & (piece_bb_[them][ROOK] | piece_bb_[them][QUEEN])) |
-             (bitboards::bishop_attacks(ksq, 0) & (piece_bb_[them][BISHOP] | piece_bb_[them][QUEEN])));
-        while (snipers) {
-            Square sniper = pop_lsb(snipers);
-            Bitboard b = bitboards::between_bb(ksq, sniper) & occ_all_;
-            if (b && !more_than_one(b)) {
-                st.pinned[c] |= b & occ_[c];
-            }
+    st.pinned[them] = 0;
+    st.pinned[us] = 0;
+    if (!is_ok(our_k)) return;
+
+    Bitboard snipers =
+        ((bitboards::rook_attacks(our_k, 0) & (piece_bb_[them][ROOK] | piece_bb_[them][QUEEN])) |
+         (bitboards::bishop_attacks(our_k, 0) & (piece_bb_[them][BISHOP] | piece_bb_[them][QUEEN])));
+    while (snipers) {
+        Square sniper = pop_lsb(snipers);
+        Bitboard b = bitboards::between_bb(our_k, sniper) & occ_all_;
+        if (b && !more_than_one(b)) {
+            st.pinned[us] |= b & occ_[us];
         }
     }
 }
@@ -718,10 +716,6 @@ int Position::see(Move m) const {
     Color stm = ~side_to_move_;
 
     while (d < 30) {
-        ++d;
-        gain[d] = SEE_PIECE_VALUE[next_victim] - gain[d - 1];
-        if (std::max(-gain[d - 1], gain[d]) < 0) break;
-
         Bitboard my_att = attackers & occ_[stm];
         if (!my_att) break;
 
@@ -737,6 +731,13 @@ int Position::see(Move m) const {
             }
         }
 
+        // King cannot capture if opponent still has any attacker left on `to`
+        if (lva == KING && (attackers & occ_[~stm])) {
+            break;
+        }
+
+        ++d;
+        gain[d] = SEE_PIECE_VALUE[next_victim] - gain[d - 1];
         next_victim = lva;
         occ ^= lva_bb;
 
@@ -751,14 +752,103 @@ int Position::see(Move m) const {
         stm = ~stm;
     }
 
-    while (--d > 0) {
+    while (d > 0) {
         gain[d - 1] = -std::max(-gain[d - 1], gain[d]);
+        --d;
     }
     return gain[0];
 }
 
 bool Position::see_ge(Move m, int threshold) const {
-    return see(m) >= threshold;
+    if (m.is_castle()) return threshold <= 0;
+
+    Square from = m.from();
+    Square to = m.to();
+    Piece moving = board_[from];
+    if (moving == NO_PIECE) return threshold <= 0;
+
+    int gain = 0;
+    if (m.is_en_passant()) {
+        gain = SEE_PIECE_VALUE[PAWN];
+    } else if (board_[to] != NO_PIECE) {
+        gain = SEE_PIECE_VALUE[piece_type(board_[to])];
+    }
+    if (m.is_promotion()) {
+        gain += SEE_PIECE_VALUE[m.promo_type()] - SEE_PIECE_VALUE[PAWN];
+    }
+
+    int swap = gain - threshold;
+    if (swap < 0) return false;
+
+    PieceType next_victim = m.is_promotion() ? m.promo_type() : piece_type(moving);
+    swap = SEE_PIECE_VALUE[next_victim] - swap;
+    if (swap <= 0) return true;
+
+    Bitboard occ = occ_all_ ^ square_bb(from) ^ square_bb(to);
+    if (m.is_en_passant()) {
+        Square cap_sq = Square(static_cast<int>(to) - pawn_push(side_to_move_));
+        occ ^= square_bb(cap_sq);
+    }
+
+    Bitboard bishops = pieces(BISHOP) | pieces(QUEEN);
+    Bitboard rooks = pieces(ROOK) | pieces(QUEEN);
+    Bitboard attackers = attackers_to(to, occ);
+    Color stm = side_to_move_;
+    int res = 1;
+
+    while (true) {
+        stm = ~stm;
+        attackers &= occ;
+        Bitboard my_att = attackers & occ_[stm];
+        if (!my_att) break;
+
+        res ^= 1;
+
+        Bitboard bb = my_att & piece_bb_[stm][PAWN];
+        if (bb) {
+            swap = SEE_PIECE_VALUE[PAWN] - swap;
+            if (swap < res) break;
+            occ ^= bb & (~bb + 1);
+            attackers |= bitboards::bishop_attacks(to, occ) & bishops;
+            continue;
+        }
+        bb = my_att & piece_bb_[stm][KNIGHT];
+        if (bb) {
+            swap = SEE_PIECE_VALUE[KNIGHT] - swap;
+            if (swap < res) break;
+            occ ^= bb & (~bb + 1);
+            continue;
+        }
+        bb = my_att & piece_bb_[stm][BISHOP];
+        if (bb) {
+            swap = SEE_PIECE_VALUE[BISHOP] - swap;
+            if (swap < res) break;
+            occ ^= bb & (~bb + 1);
+            attackers |= bitboards::bishop_attacks(to, occ) & bishops;
+            continue;
+        }
+        bb = my_att & piece_bb_[stm][ROOK];
+        if (bb) {
+            swap = SEE_PIECE_VALUE[ROOK] - swap;
+            if (swap < res) break;
+            occ ^= bb & (~bb + 1);
+            attackers |= bitboards::rook_attacks(to, occ) & rooks;
+            continue;
+        }
+        bb = my_att & piece_bb_[stm][QUEEN];
+        if (bb) {
+            swap = SEE_PIECE_VALUE[QUEEN] - swap;
+            if (swap < res) break;
+            occ ^= bb & (~bb + 1);
+            attackers |= (bitboards::bishop_attacks(to, occ) & bishops) |
+                         (bitboards::rook_attacks(to, occ) & rooks);
+            continue;
+        }
+        // Only king left to recapture: if opponent still has attackers, recapture loses.
+        return (attackers & occ_[~stm]) ? (res ^ 1) != 0 : res != 0;
+    }
+
+    return res != 0;
 }
 
 }  // namespace waterfish

@@ -76,7 +76,7 @@ export const App: React.FC = () => {
 
       <footer className="border-t border-line bg-obsidian py-6">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-4 text-xs text-zinc-500 sm:flex-row sm:px-6">
-          <span>WATERFISH v0.2.0 — Independent C++20 UCI Chess Engine</span>
+          <span>WATERFISH v0.3.0 — Independent C++20 UCI Chess Engine</span>
           <span>MIT License · Zero external engine delegation</span>
         </div>
       </footer>

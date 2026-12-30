@@ -1,15 +1,13 @@
 #include "waterfish/evaluation.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include "waterfish/bitboard.h"
 
 namespace waterfish::eval {
 
 namespace {
 
-// Independent tapered middlegame/endgame evaluation tables (from White's perspective,
-// indexed with rank 8 = index 0..7? No, we'll flip sq ^= 56 for White so tables read
-// naturally top-to-bottom rank 8 -> rank 1, and directly use sq for Black!).
 constexpr int MG_VALUE[PIECE_TYPE_NB] = {82, 337, 365, 477, 1025, 0};
 constexpr int EG_VALUE[PIECE_TYPE_NB] = {94, 281, 297, 512, 936, 0};
 constexpr int PHASE_INC[PIECE_TYPE_NB] = {0, 1, 1, 2, 4, 0};
@@ -153,16 +151,53 @@ constexpr const int* EG_PST[PIECE_TYPE_NB] = {
     EG_PAWN_PST, EG_KNIGHT_PST, EG_BISHOP_PST, EG_ROOK_PST, EG_QUEEN_PST, EG_KING_PST
 };
 
-constexpr int PASSED_PAWN_BONUS_MG[8] = {0, 4, 8, 18, 34, 62, 100, 0};
-constexpr int PASSED_PAWN_BONUS_EG[8] = {0, 10, 18, 36, 68, 118, 185, 0};
+constexpr int PASSED_PAWN_BONUS_MG[8] = {0, 4, 8, 18, 36, 66, 108, 0};
+constexpr int PASSED_PAWN_BONUS_EG[8] = {0, 10, 20, 38, 72, 126, 200, 0};
 
 constexpr int KNIGHT_MOBILITY[9] = {-22, -12, -4, 2, 8, 12, 16, 19, 22};
 constexpr int BISHOP_MOBILITY[14] = {-24, -14, -6, 0, 6, 11, 15, 19, 22, 25, 27, 29, 30, 31};
 constexpr int ROOK_MOBILITY_MG[15] = {-18, -10, -5, -1, 2, 5, 8, 10, 12, 14, 16, 17, 18, 19, 20};
 constexpr int ROOK_MOBILITY_EG[15] = {-22, -12, -6,  0, 5, 9, 13, 17, 20, 23, 25, 27, 28, 29, 30};
+constexpr int QUEEN_MOBILITY_MG[28] = {
+    -20, -14, -10, -6, -3, 0, 2, 4, 6, 8, 9, 11, 12, 13,
+     14,  15,  16, 16, 17, 17, 18, 18, 19, 19, 20, 20, 20, 20
+};
+constexpr int QUEEN_MOBILITY_EG[28] = {
+    -24, -16, -12, -8, -4, 0, 3, 6, 9, 11, 13, 15, 17, 19,
+     20,  22,  23, 24, 25, 26, 27, 28, 29, 29, 30, 30, 30, 30
+};
+
+// King-ring attack weights per piece type
+constexpr int ATTACK_WEIGHT[PIECE_TYPE_NB] = {0, 2, 2, 3, 5, 0};
+
+// Light/dark square masks
+constexpr Bitboard LIGHT_SQUARES_BB = 0x55AA55AA55AA55AAULL;
+constexpr Bitboard DARK_SQUARES_BB = 0xAA55AA55AA55AA55ULL;
 
 inline int pst_index(Color c, Square s) {
     return (c == WHITE) ? static_cast<int>(flip_rank(s)) : static_cast<int>(s);
+}
+
+inline int chebyshev_dist(Square a, Square b) {
+    int df = std::abs(file_of(a) - file_of(b));
+    int dr = std::abs(rank_of(a) - rank_of(b));
+    return std::max(df, dr);
+}
+
+inline int manhattan_dist(Square a, Square b) {
+    return std::abs(file_of(a) - file_of(b)) + std::abs(rank_of(a) - rank_of(b));
+}
+
+inline int center_manhattan(Square s) {
+    int f = file_of(s);
+    int r = rank_of(s);
+    int df = std::max(3 - f, f - 4);
+    int dr = std::max(3 - r, r - 4);
+    return df + dr;
+}
+
+inline bool is_light_square(Square s) {
+    return ((file_of(s) + rank_of(s)) & 1) != 0;
 }
 
 }  // namespace
@@ -191,12 +226,29 @@ Score evaluate_handcrafted(const Position& pos) {
         bitboards::pawn_attacks_bb(WHITE, pawns[WHITE]),
         bitboards::pawn_attacks_bb(BLACK, pawns[BLACK])
     };
+    Square king_sq[COLOR_NB] = {pos.king_square(WHITE), pos.king_square(BLACK)};
+    Bitboard king_zone[COLOR_NB] = {
+        bitboards::king_attacks(king_sq[WHITE]) | square_bb(king_sq[WHITE]),
+        bitboards::king_attacks(king_sq[BLACK]) | square_bb(king_sq[BLACK])
+    };
+    int attack_units[COLOR_NB] = {0, 0}; // attack_units[c] = danger against king of color c
+    int attacker_count[COLOR_NB] = {0, 0};
+
+    // Expand enemy king zone slightly toward the front rank for better attack evaluation
+    if (rank_of(king_sq[WHITE]) <= 6) {
+        king_zone[WHITE] |= shift_north(king_zone[WHITE]);
+    }
+    if (rank_of(king_sq[BLACK]) >= 1) {
+        king_zone[BLACK] |= shift_south(king_zone[BLACK]);
+    }
 
     for (int ci = 0; ci < COLOR_NB; ++ci) {
         Color c = Color(ci);
         Color them = ~c;
         Bitboard friendly = pos.occupancy(c);
         Bitboard safe_squares = ~friendly & ~pawn_att[them];
+        Bitboard enemy_kz = king_zone[them];
+        int push = pawn_push(c);
 
         for (int pti = 0; pti < PIECE_TYPE_NB; ++pti) {
             PieceType pt = PieceType(pti);
@@ -210,44 +262,176 @@ Score evaluate_handcrafted(const Position& pos) {
 
                 if (pt == PAWN) {
                     int f = file_of(s);
-                    int rr = relative_rank(c, rank_of(s));
-                    // Passed pawn
-                    if (!(bitboards::passed_pawn_mask[c][s] & pawns[them])) {
-                        mg[c] += PASSED_PAWN_BONUS_MG[rr];
-                        eg[c] += PASSED_PAWN_BONUS_EG[rr];
+                    int r = rank_of(s);
+                    int rr = relative_rank(c, r);
+                    Bitboard sq_b = square_bb(s);
+
+                    // Pawn phalanx / connected support
+                    if (pawn_att[c] & sq_b) {
+                        mg[c] += 6 + rr;
+                        eg[c] += 6 + rr * 2;
                     }
+                    if (bitboards::adjacent_files_mask[f] & rank_bb(r) & pawns[c]) {
+                        mg[c] += 5;
+                        eg[c] += 6;
+                    }
+
+                    // Passed pawn evaluation (with protection, connection, blockage, king proximity)
+                    if (!(bitboards::passed_pawn_mask[c][s] & pawns[them])) {
+                        int p_mg = PASSED_PAWN_BONUS_MG[rr];
+                        int p_eg = PASSED_PAWN_BONUS_EG[rr];
+
+                        // Protected passed pawn
+                        if (pawn_att[c] & sq_b) {
+                            p_mg = (p_mg * 5) / 4;
+                            p_eg = (p_eg * 5) / 4;
+                        }
+                        // Connected passed pawn (adjacent file friendly pawn on same/behind/ahead rank)
+                        if (bitboards::adjacent_files_mask[f] & pawns[c]) {
+                            Bitboard near_mask_r = (r > 0 ? rank_bb(r - 1) : 0) | rank_bb(r) |
+                                                   (r < 7 ? rank_bb(r + 1) : 0);
+                            if (bitboards::adjacent_files_mask[f] & near_mask_r & pawns[c]) {
+                                p_mg += 8 + rr * 2;
+                                p_eg += 12 + rr * 4;
+                            }
+                        }
+
+                        // Stop square blocked by opponent piece?
+                        Square ahead = Square(static_cast<int>(s) + push);
+                        if (is_ok(ahead) && pos.piece_on(ahead) == NO_PIECE) {
+                            p_mg += 4 + rr * 2;
+                            p_eg += 8 + rr * 4;
+                        } else if (is_ok(ahead) && piece_color(pos.piece_on(ahead)) == them) {
+                            p_eg = (p_eg * 3) / 4;
+                        }
+
+                        // Endgame king proximity to passed pawn (crucial for Rook & Pawn endings)
+                        if (rr >= 3 && is_ok(ahead)) {
+                            p_eg += chebyshev_dist(king_sq[them], ahead) * (rr * 2);
+                            p_eg -= chebyshev_dist(king_sq[c], ahead) * rr;
+                        }
+
+                        // Rule of the Square: unstoppable passer when opponent has no non-pawn pieces
+                        // Kept strictly below Queen value so engine ALWAYS prefers promoting over stalling!
+                        if (!pos.has_non_pawn_material(them) && rr >= 2) {
+                            Square promo_sq = make_square(f, c == WHITE ? 7 : 0);
+                            int dist_pawn = 7 - rr - (rr == 1 ? 1 : 0);
+                            int dist_king = chebyshev_dist(king_sq[them], promo_sq);
+                            if (pos.side_to_move() != c) --dist_king;
+                            if (dist_pawn < dist_king) {
+                                p_eg += 240 + rr * 18;
+                            }
+                        }
+
+                        mg[c] += p_mg;
+                        eg[c] += p_eg;
+                    }
+
                     // Isolated pawn
                     if (!(bitboards::adjacent_files_mask[f] & pawns[c])) {
-                        mg[c] -= 12;
-                        eg[c] -= 14;
+                        mg[c] -= 13;
+                        eg[c] -= 15;
                     }
                     // Doubled pawn
                     if (popcount(file_bb(f) & pawns[c]) > 1) {
-                        mg[c] -= 10;
-                        eg[c] -= 12;
+                        mg[c] -= 11;
+                        eg[c] -= 13;
                     }
                 } else if (pt == KNIGHT) {
-                    int mob = popcount(bitboards::knight_attacks(s) & safe_squares);
+                    Bitboard att = bitboards::knight_attacks(s);
+                    int mob = popcount(att & safe_squares);
                     mg[c] += KNIGHT_MOBILITY[mob];
                     eg[c] += KNIGHT_MOBILITY[mob];
+
+                    // Outpost bonus: ranks 4..6, supported by friendly pawn, safe from enemy pawns
+                    int rr = relative_rank(c, rank_of(s));
+                    if (rr >= 3 && rr <= 5) {
+                        Bitboard adj_ahead = bitboards::passed_pawn_mask[c][s] & bitboards::adjacent_files_mask[file_of(s)];
+                        if (!(adj_ahead & pawns[them])) {
+                            if (pawn_att[c] & square_bb(s)) {
+                                mg[c] += 26;
+                                eg[c] += 18;
+                            } else {
+                                mg[c] += 10;
+                                eg[c] += 6;
+                            }
+                        }
+                    }
+
+                    if (att & enemy_kz) {
+                        ++attacker_count[them];
+                        attack_units[them] += ATTACK_WEIGHT[KNIGHT];
+                    }
                 } else if (pt == BISHOP) {
-                    int mob = popcount(bitboards::bishop_attacks(s, occ) & safe_squares);
+                    Bitboard att = bitboards::bishop_attacks(s, occ);
+                    int mob = popcount(att & safe_squares);
                     mg[c] += BISHOP_MOBILITY[mob];
                     eg[c] += BISHOP_MOBILITY[mob];
+
+                    // Bad bishop penalty (friendly pawns sitting on same square color)
+                    Bitboard same_color = is_light_square(s) ? LIGHT_SQUARES_BB : DARK_SQUARES_BB;
+                    int blocked_pawns = popcount(pawns[c] & same_color);
+                    if (blocked_pawns > 3) {
+                        int pen = (blocked_pawns - 3) * 4;
+                        mg[c] -= pen;
+                        eg[c] -= pen;
+                    }
+
+                    if (att & enemy_kz) {
+                        ++attacker_count[them];
+                        attack_units[them] += ATTACK_WEIGHT[BISHOP];
+                    }
                 } else if (pt == ROOK) {
-                    int mob = popcount(bitboards::rook_attacks(s, occ) & safe_squares);
+                    Bitboard att = bitboards::rook_attacks(s, occ);
+                    int mob = popcount(att & safe_squares);
                     mg[c] += ROOK_MOBILITY_MG[mob];
                     eg[c] += ROOK_MOBILITY_EG[mob];
 
-                    Bitboard fb = file_bb(file_of(s));
+                    int f = file_of(s);
+                    int rr = relative_rank(c, rank_of(s));
+                    Bitboard fb = file_bb(f);
                     if (!(fb & pawns[c])) {
                         if (!(fb & pawns[them])) {
-                            mg[c] += 22;
-                            eg[c] += 12;
+                            mg[c] += 24;
+                            eg[c] += 14;
                         } else {
-                            mg[c] += 11;
-                            eg[c] += 6;
+                            mg[c] += 12;
+                            eg[c] += 7;
                         }
+                    }
+
+                    // Rook on 7th rank
+                    if (rr == 6) {
+                        int enemy_k_rr = relative_rank(c, rank_of(king_sq[them]));
+                        Bitboard rank7 = rank_bb(rank_of(s));
+                        if (enemy_k_rr == 7 || (rank7 & pawns[them])) {
+                            mg[c] += 24;
+                            eg[c] += 36;
+                        } else {
+                            mg[c] += 12;
+                            eg[c] += 18;
+                        }
+                    }
+
+                    // Doubled / battery rooks on same open/semi-open file
+                    if (popcount(fb & pos.pieces(c, ROOK)) >= 2) {
+                        mg[c] += 8;
+                        eg[c] += 6;
+                    }
+
+                    if (att & enemy_kz) {
+                        ++attacker_count[them];
+                        attack_units[them] += ATTACK_WEIGHT[ROOK];
+                    }
+                } else if (pt == QUEEN) {
+                    Bitboard att = bitboards::queen_attacks(s, occ);
+                    int mob = std::min(27, popcount(att & safe_squares));
+                    mg[c] += QUEEN_MOBILITY_MG[mob];
+                    eg[c] += QUEEN_MOBILITY_EG[mob];
+
+                    if (att & enemy_kz) {
+                        ++attacker_count[them];
+                        attack_units[them] += ATTACK_WEIGHT[QUEEN];
                     }
                 }
             }
@@ -255,12 +439,12 @@ Score evaluate_handcrafted(const Position& pos) {
 
         // Bishop pair bonus
         if (popcount(pos.pieces(c, BISHOP)) >= 2) {
-            mg[c] += 28;
-            eg[c] += 44;
+            mg[c] += 30;
+            eg[c] += 48;
         }
 
-        // Basic king pawn shield (middlegame)
-        Square ksq = pos.king_square(c);
+        // King pawn shield & open files near king (middlegame)
+        Square ksq = king_sq[c];
         int kf = file_of(ksq);
         int kr = rank_of(ksq);
         int shield_r = (c == WHITE) ? kr + 1 : kr - 1;
@@ -269,12 +453,33 @@ Score evaluate_handcrafted(const Position& pos) {
                 int f = kf + df;
                 if (f >= 0 && f < 8) {
                     if (pawns[c] & square_bb(make_square(f, shield_r))) {
-                        mg[c] += 12;
+                        mg[c] += 13;
                     } else if (!(file_bb(f) & pawns[c])) {
-                        mg[c] -= 18;
+                        mg[c] -= 20;
+                    }
+                    // Penalty for enemy pawn storm near castled king
+                    Bitboard enemy_f = file_bb(f) & pawns[them];
+                    if (enemy_f) {
+                        Square ep = (c == WHITE) ? lsb(enemy_f) : msb(enemy_f);
+                        int dist_from_us = relative_rank(c, rank_of(ep));
+                        if (dist_from_us <= 3) {
+                            mg[c] -= (4 - dist_from_us) * 8;
+                        }
                     }
                 }
             }
+        }
+    }
+
+    // Apply non-linear King Safety Attack Zone penalties (middlegame weighted)
+    for (int ci = 0; ci < COLOR_NB; ++ci) {
+        Color victim = Color(ci);
+        Color attacker = ~victim;
+        if (attacker_count[victim] >= 2) {
+            int w = attack_units[victim];
+            if (pos.pieces(attacker, QUEEN)) w += 3;
+            int danger = std::min(420, (w * w * 3) / 4);
+            mg[victim] -= danger;
         }
     }
 
@@ -283,8 +488,34 @@ Score evaluate_handcrafted(const Position& pos) {
     int eg_score = eg[WHITE] - eg[BLACK];
     int tapered = (mg_score * phase + eg_score * (24 - phase)) / 24;
 
+    // Endgame scaling: opposite-colored bishops are notoriously drawish
+    if (phase <= 2) {
+        int wn = popcount(pos.pieces(WHITE, KNIGHT));
+        int bn = popcount(pos.pieces(BLACK, KNIGHT));
+        int wb = popcount(pos.pieces(WHITE, BISHOP));
+        int bb = popcount(pos.pieces(BLACK, BISHOP));
+        if (wn == 0 && bn == 0 && wb == 1 && bb == 1) {
+            bool w_light = is_light_square(lsb(pos.pieces(WHITE, BISHOP)));
+            bool b_light = is_light_square(lsb(pos.pieces(BLACK, BISHOP)));
+            if (w_light != b_light) {
+                tapered = (tapered * 55) / 100;
+            }
+        }
+    }
+
+    // Mop-up evaluation in winning endgames (drives lone enemy king to corner to convert mates cleanly)
+    if (phase <= 8 && std::abs(tapered) >= 420) {
+        Color winner = (tapered > 0) ? WHITE : BLACK;
+        Color loser = ~winner;
+        if (!pawns[loser] || !pos.has_non_pawn_material(loser)) {
+            int mop = center_manhattan(king_sq[loser]) * 10 +
+                      (14 - manhattan_dist(king_sq[winner], king_sq[loser])) * 6;
+            tapered += (winner == WHITE) ? mop : -mop;
+        }
+    }
+
     // Small tempo bonus for side to move
-    constexpr int TEMPO = 10;
+    constexpr int TEMPO = 12;
     return static_cast<Score>(pos.side_to_move() == WHITE ? (tapered + TEMPO) : (-tapered + TEMPO));
 }
 

@@ -1,0 +1,170 @@
+{
+  "timestamp_utc": "2026-12-30T17:59:12.283560+00:00",
+  "engine1": {
+    "name": "WATERFISH-v0.3-SearchTT",
+    "path": "/home/antigravity/WATERFISH/build-native/waterfish",
+    "options": {}
+  },
+  "engine2": {
+    "name": "WATERFISH-0.2.0-Baseline",
+    "path": "/home/antigravity/WATERFISH/build-baseline/waterfish",
+    "options": {}
+  },
+  "time_control": "movetime 100ms",
+  "games": 20,
+  "w_d_l_for_engine1": [
+    11,
+    6,
+    3
+  ],
+  "stats": {
+    "score": 0.7,
+    "elo": 147.2,
+    "ci95": 144.9,
+    "draw_rate": 0.3
+  },
+  "sprt_llr_0_10": 0.222,
+  "elapsed_sec": 177.73,
+  "results": [
+    {
+      "pair": 1,
+      "white": "WATERFISH-v0.3-SearchTT",
+      "result": "1-0",
+      "reason": "resign_adjudication",
+      "plies": 96
+    },
+    {
+      "pair": 1,
+      "white": "WATERFISH-0.2.0-Baseline",
+      "result": "1-0",
+      "reason": "mate_adjudication",
+      "plies": 125
+    },
+    {
+      "pair": 2,
+      "white": "WATERFISH-v0.3-SearchTT",
+      "result": "1-0",
+      "reason": "mate_adjudication",
+      "plies": 167
+    },
+    {
+      "pair": 2,
+      "white": "WATERFISH-0.2.0-Baseline",
+      "result": "0-1",
+      "reason": "mate_adjudication",
+      "plies": 144
+    },
+    {
+      "pair": 3,
+      "white": "WATERFISH-v0.3-SearchTT",
+      "result": "0-1",
+      "reason": "resign_adjudication",
+      "plies": 160
+    },
+    {
+      "pair": 3,
+      "white": "WATERFISH-0.2.0-Baseline",
+      "result": "1/2-1/2",
+      "reason": "draw_adjudication",
+      "plies": 151
+    },
+    {
+      "pair": 4,
+      "white": "WATERFISH-v0.3-SearchTT",
+      "result": "1-0",
+      "reason": "resign_adjudication",
+      "plies": 150
+    },
+    {
+      "pair": 4,
+      "white": "WATERFISH-0.2.0-Baseline",
+      "result": "1/2-1/2",
+      "reason": "draw_adjudication",
+      "plies": 115
+    },
+    {
+      "pair": 5,
+      "white": "WATERFISH-v0.3-SearchTT",
+      "result": "1-0",
+      "reason": "resign_adjudication",
+      "plies": 138
+    },
+    {
+      "pair": 5,
+      "white": "WATERFISH-0.2.0-Baseline",
+      "result": "1/2-1/2",
+      "reason": "draw_adjudication",
+      "plies": 117
+    },
+    {
+      "pair": 6,
+      "white": "WATERFISH-v0.3-SearchTT",
+      "result": "1-0",
+      "reason": "resign_adjudication",
+      "plies": 128
+    },
+    {
+      "pair": 6,
+      "white": "WATERFISH-0.2.0-Baseline",
+      "result": "0-1",
+      "reason": "resign_adjudication",
+      "plies": 101
+    },
+    {
+      "pair": 7,
+      "white": "WATERFISH-v0.3-SearchTT",
+      "result": "1/2-1/2",
+      "reason": "draw_adjudication",
+      "plies": 123
+    },
+    {
+      "pair": 7,
+      "white": "WATERFISH-0.2.0-Baseline",
+      "result": "1/2-1/2",
+      "reason": "draw_adjudication",
+      "plies": 91
+    },
+    {
+      "pair": 8,
+      "white": "WATERFISH-v0.3-SearchTT",
+      "result": "1-0",
+      "reason": "resign_adjudication",
+      "plies": 136
+    },
+    {
+      "pair": 8,
+      "white": "WATERFISH-0.2.0-Baseline",
+      "result": "1-0",
+      "reason": "mate_adjudication",
+      "plies": 176
+    },
+    {
+      "pair": 9,
+      "white": "WATERFISH-v0.3-SearchTT",
+      "result": "1-0",
+      "reason": "mate_adjudication",
+      "plies": 170
+    },
+    {
+      "pair": 9,
+      "white": "WATERFISH-0.2.0-Baseline",
+      "result": "0-1",
+      "reason": "resign_adjudication",
+      "plies": 127
+    },
+    {
+      "pair": 10,
+      "white": "WATERFISH-v0.3-SearchTT",
+      "result": "1/2-1/2",
+      "reason": "repetition",
+      "plies": 58
+    },
+    {
+      "pair": 10,
+      "white": "WATERFISH-0.2.0-Baseline",
+      "result": "0-1",
+      "reason": "mate_adjudication",
+      "plies": 98
+    }
+  ]
+}
