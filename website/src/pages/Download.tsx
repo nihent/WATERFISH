@@ -53,6 +53,46 @@ const VERIFIED_BUILDS: BuildItem[] = [
     sha256: '2f375b75db6bce63fb19b9df89bffa9b40188f307aa663d03300fbb5aeee110e',
     notes: 'Portable x86-64 fallback build for older Linux hosts and virtual machines.',
   },
+  {
+    id: 'android-oex',
+    platform: 'Android (OEX Engine APK)',
+    tier: 'Universal',
+    filename: 'waterfish-0.2.0-android-oex.apk',
+    href: './releases/waterfish-0.2.0-android-oex.apk',
+    size: '25 MB',
+    sha256: 'd909f12b02810c5e305841a0849b9362756f513fe8686dde207eea40bfa886a3',
+    notes: 'Recommended for Android (works like Stockfish OEX). Install directly for DroidFish, Chess for Android, Chessis, and Acid Ape Chess. Bundles arm64-v8a, armeabi-v7a, x86_64, and WFNN v1.',
+  },
+  {
+    id: 'android-arm64',
+    platform: 'Android (Standalone UCI)',
+    tier: 'arm64-v8a',
+    filename: 'waterfish-0.2.0-android-arm64-v8a.tar.gz',
+    href: './releases/waterfish-0.2.0-android-arm64-v8a.tar.gz',
+    size: '2.5 MB',
+    sha256: '011876585b349f6e276ea046d9078e987201446410ea718262bace92565dc6cd',
+    notes: 'Standalone 64-bit ARM UCI binary for Termux or manual chess GUI import on modern Android devices.',
+  },
+  {
+    id: 'android-armv7',
+    platform: 'Android (Standalone UCI)',
+    tier: 'armeabi-v7a',
+    filename: 'waterfish-0.2.0-android-armeabi-v7a.tar.gz',
+    href: './releases/waterfish-0.2.0-android-armeabi-v7a.tar.gz',
+    size: '2.4 MB',
+    sha256: 'a08c8ba8c77df444bc6fbde85e10ae15696db1ee7ea82aacab9dafcfa47bc776',
+    notes: 'Standalone 32-bit ARM UCI binary for older Android phones and tablets.',
+  },
+  {
+    id: 'android-x86_64',
+    platform: 'Android (Standalone UCI)',
+    tier: 'x86_64',
+    filename: 'waterfish-0.2.0-android-x86_64.tar.gz',
+    href: './releases/waterfish-0.2.0-android-x86_64.tar.gz',
+    size: '2.5 MB',
+    sha256: '861db53c4c4f335457cbe91e89999cba3e4d4fc00d99d8727406909edb20534b',
+    notes: 'Standalone x86-64 UCI binary for Android emulators and Chromebooks.',
+  },
 ];
 
 export const Download: React.FC = () => {
@@ -60,7 +100,7 @@ export const Download: React.FC = () => {
     <div className="mx-auto max-w-5xl space-y-10 px-4 py-10 sm:px-6">
       <header className="space-y-2 border-b border-line pb-6">
         <div className="inline-flex items-center gap-2 font-mono text-xs text-accentbright">
-          <HardDrive className="h-3.5 w-3.5" /> Release v0.2.0 — Standalone UCI Executables
+          <HardDrive className="h-3.5 w-3.5" /> Release v0.2.0 — Standalone UCI Executables &amp; Android OEX
         </div>
         <h1 className="text-3xl font-semibold tracking-tight text-white">Download WATERFISH</h1>
         <p className="text-sm text-zinc-400">
@@ -125,7 +165,7 @@ export const Download: React.FC = () => {
             .
           </p>
           <div className="flex items-center gap-2 pt-1 font-mono text-[11px] text-emerald-400">
-            <Check className="h-3.5 w-3.5" /> All 4 Windows/Linux archives checksum-verified
+            <Check className="h-3.5 w-3.5" /> All 8 Windows/Linux/Android packages checksum-verified
           </div>
         </div>
       </section>

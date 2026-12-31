@@ -42,6 +42,16 @@ export const Documentation: React.FC = () => {
               <li>On macOS Intel/Apple Silicon, build natively from source via CMake or GitHub Actions CI.</li>
             </ol>
           </div>
+          <div className="panel space-y-2 p-5 text-sm md:col-span-2">
+            <h3 className="font-medium text-white">Android (OEX Engine APK — Just Like Stockfish)</h3>
+            <ol className="list-inside list-decimal space-y-1.5 text-zinc-400">
+              <li>Download and install <code className="text-zinc-200">waterfish-0.2.0-android-oex.apk</code> from the <strong>Download</strong> page (enable &ldquo;Install unknown apps&rdquo; if prompted).</li>
+              <li>Install any Open Exchange (OEX) / UCI chess app: <strong>DroidFish</strong>, <strong>Chess for Android</strong>, <strong>Chessis</strong>, or <strong>Acid Ape Chess</strong>.</li>
+              <li>Open the chess app → <strong>Manage Chess Engines</strong> → <strong>Select Engine</strong>.</li>
+              <li>Choose <strong>WATERFISH</strong> from the Open Exchange engine list and start playing (includes <code className="text-zinc-200">arm64-v8a</code>, <code className="text-zinc-200">armeabi-v7a</code>, <code className="text-zinc-200">x86_64</code>, and WFNN v1).</li>
+              <li>For Termux or manual import, extract the matching <code className="text-zinc-200">waterfish-0.2.0-android-*.tar.gz</code> archive and run <code className="text-zinc-200">chmod +x waterfish</code>.</li>
+            </ol>
+          </div>
         </div>
       </section>
 
@@ -88,7 +98,10 @@ ctest --test-dir build-native --output-on-failure
 python3 tests/test_uci_integration.py ./build-native/waterfish
 
 # WebAssembly build (Emscripten)
-./scripts/build_wasm.sh`}
+./scripts/build_wasm.sh
+
+# Android OEX APK + standalone UCI builds (NDK)
+./scripts/build_android.sh`}
         </pre>
         <p className="text-sm text-zinc-400">
           The WFNN v1 binary format is 394,860 bytes (<code className="text-zinc-200">768 → 256×2 → SCReLU → 1</code>)

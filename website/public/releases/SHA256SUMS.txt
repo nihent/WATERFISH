@@ -2,3 +2,7 @@
 2f375b75db6bce63fb19b9df89bffa9b40188f307aa663d03300fbb5aeee110e  linux/waterfish-0.2.0-linux-x86_64-generic.tar.gz
 6bb2273a02ff0ae01cc5b774106771c796ff5f8744a2c27afd455f04f7eda5a4  windows/waterfish-0.2.0-windows-x86_64-avx2.zip
 006fd06b1c536f0ca7d929aa7dfa2869ff487aabf4ca91d208405237f463e2f0  windows/waterfish-0.2.0-windows-x86_64-generic.zip
+d909f12b02810c5e305841a0849b9362756f513fe8686dde207eea40bfa886a3  waterfish-0.2.0-android-oex.apk
+011876585b349f6e276ea046d9078e987201446410ea718262bace92565dc6cd  waterfish-0.2.0-android-arm64-v8a.tar.gz
+a08c8ba8c77df444bc6fbde85e10ae15696db1ee7ea82aacab9dafcfa47bc776  waterfish-0.2.0-android-armeabi-v7a.tar.gz
+861db53c4c4f335457cbe91e89999cba3e4d4fc00d99d8727406909edb20534b  waterfish-0.2.0-android-x86_64.tar.gz
