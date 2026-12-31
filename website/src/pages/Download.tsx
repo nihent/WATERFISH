@@ -64,7 +64,7 @@ export const Download: React.FC = () => {
         </div>
         <h1 className="text-3xl font-semibold tracking-tight text-white">Download WATERFISH</h1>
         <p className="text-sm text-zinc-400">
-          Every archive below was built directly from this repository, includes the MIT license,
+          Every archive below was built directly from this repository, includes the WATERFISH License (All Rights Reserved — Nihent • India),
           build metadata, README, and baseline WFNN v1 network, and is verified with SHA-256.
         </p>
       </header>
