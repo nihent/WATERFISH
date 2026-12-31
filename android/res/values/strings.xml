@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">WATERFISH</string>
+    <string name="subtitle">Independent C++20 UCI Chess Engine</string>
+    <string name="license_footer">Copyright © 2026 Made and developed by Nihent • India\nAll Rights Reserved</string>
+</resources>

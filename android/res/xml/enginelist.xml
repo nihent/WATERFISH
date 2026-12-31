@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<enginelist>
+    <engine
+        name="WATERFISH"
+        filename="libwaterfish.so"
+        target="arm64-v8a" />
+    <engine
+        name="WATERFISH"
+        filename="libwaterfish.so"
+        target="armeabi-v7a" />
+    <engine
+        name="WATERFISH"
+        filename="libwaterfish.so"
+        target="x86_64" />
+</enginelist>
