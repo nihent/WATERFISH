@@ -96,14 +96,14 @@ export const THINKING_MODES: ThinkingModePreset[] = [
     id: 'max',
     label: 'MAXIMUM POWER',
     shortLabel: 'MAX POWER',
-    badge: 'Depth 24 · Unlimited',
+    badge: 'Depth 24 · 20s',
     description:
       'Strongest available mode. Removes artificial time limits and searches iteratively up to the configured depth (default 24) using full browser engine resources.',
     defaults: {
       mode: 'max',
       maxDepth: 24,
-      timeMode: 'unlimited',
-      timeValue: 0,
+      timeMode: 'sec',
+      timeValue: 20,
       nodeLimit: 0,
       infinite: false,
     },
@@ -111,10 +111,10 @@ export const THINKING_MODES: ThinkingModePreset[] = [
 ];
 
 export const DEFAULT_PLAY_SETTINGS: ThinkingSettings = {
-  mode: 'max',
-  maxDepth: 24,
-  timeMode: 'unlimited',
-  timeValue: 0,
+  mode: 'hardest',
+  maxDepth: 18,
+  timeMode: 'sec',
+  timeValue: 10,
   nodeLimit: 0,
   hashMb: 32,
   threads: 1,
@@ -126,8 +126,8 @@ export const DEFAULT_PLAY_SETTINGS: ThinkingSettings = {
 export const DEFAULT_ANALYSIS_SETTINGS: ThinkingSettings = {
   mode: 'max',
   maxDepth: 24,
-  timeMode: 'unlimited',
-  timeValue: 0,
+  timeMode: 'sec',
+  timeValue: 20,
   nodeLimit: 0,
   hashMb: 64,
   threads: 1,
