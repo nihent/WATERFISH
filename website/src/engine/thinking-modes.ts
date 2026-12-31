@@ -111,10 +111,10 @@ export const THINKING_MODES: ThinkingModePreset[] = [
 ];
 
 export const DEFAULT_PLAY_SETTINGS: ThinkingSettings = {
-  mode: 'hardest',
-  maxDepth: 18,
-  timeMode: 'sec',
-  timeValue: 10,
+  mode: 'medium',
+  maxDepth: 10,
+  timeMode: 'ms',
+  timeValue: 1500,
   nodeLimit: 0,
   hashMb: 32,
   threads: 1,
