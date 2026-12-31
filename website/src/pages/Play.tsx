@@ -288,8 +288,7 @@ export const Play: React.FC = () => {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-white">Play WATERFISH</h1>
           <p className="text-sm text-zinc-400">
-            Powered by the native C++20 WATERFISH engine compiled to WebAssembly. Default:{' '}
-            <span className="font-mono font-semibold text-accentbright">{preset.label}</span>.
+            Powered by the native C++20 WATERFISH engine compiled to WebAssembly.
           </p>
         </div>
         <div className="flex items-center gap-2 rounded-lg border border-line bg-graphite px-3 py-1.5 font-mono text-xs">
@@ -305,7 +304,7 @@ export const Play: React.FC = () => {
                 ? `Thinking (${preset.shortLabel})...`
                 : status === 'error'
                   ? 'Engine error'
-                  : `Ready · ${preset.shortLabel}`}
+                  : 'Ready'}
           </span>
         </div>
       </div>
