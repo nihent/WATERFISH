@@ -49,20 +49,3 @@ npm run build     # Production static bundle in website/dist/
 - **Benchmarks & Tournaments**: `benchmarks/run_bench.py`, `benchmarks/run_tournament.py`
 
 ## Repository Layout
-```
-WATERFISH/
-├── engine/         C++20 core, UCI loop, search, NNUE, evaluation, GoogleTest suite
-├── networks/       WFNN v1 binary network files & provenance notes
-├── training/       Pure NumPy WFNN v1 data generator, trainer & verifier
-├── wasm/           Emscripten C API bridge compiling shared engine core
-├── website/        React + TypeScript + Vite + Tailwind companion site
-├── tests/          Python UCI integration tests
-├── benchmarks/     Reproducible benchmark & color-balanced SPRT tournament scripts
-├── scripts/        Build & release packaging scripts
-├── releases/       Packaged Linux/Windows archives, checksums & manifests
-├── documentation/  Architecture, Roadmap, UCI, NNUE format, Benchmarks & Progress
-└── .github/        CI workflow definitions
-```
-
-## License
-MIT License — see [`LICENSE`](LICENSE). Zero Stockfish source code or NNUE weights are included.
