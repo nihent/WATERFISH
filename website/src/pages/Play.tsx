@@ -289,8 +289,7 @@ export const Play: React.FC = () => {
           <h1 className="text-2xl font-semibold tracking-tight text-white">Play WATERFISH</h1>
           <p className="text-sm text-zinc-400">
             Powered by the native C++20 WATERFISH engine compiled to WebAssembly. Default:{' '}
-            <span className="font-mono font-semibold text-accentbright">{preset.label}</span> (no
-            1.5s limit).
+            <span className="font-mono font-semibold text-accentbright">{preset.label}</span>.
           </p>
         </div>
         <div className="flex items-center gap-2 rounded-lg border border-line bg-graphite px-3 py-1.5 font-mono text-xs">
