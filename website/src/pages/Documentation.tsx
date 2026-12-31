@@ -104,7 +104,7 @@ python3 tests/test_uci_integration.py ./build-native/waterfish
         <p>
           If an executable fails immediately on an older CPU with an illegal instruction error,
           switch from the <strong>AVX2</strong> build to the <strong>generic x86-64</strong> build.
-          WATERFISH is released under the MIT License with zero Stockfish code or neural network weights.
+          Copyright © 2026 Made and developed by Nihent • India. All Rights Reserved — playing with WATERFISH (app, web, or API) and downloading the code for personal learning are allowed; modifying, selling, redistributing, claiming ownership, or changing credit is strictly prohibited. Zero Stockfish code or neural network weights.
         </p>
       </section>
     </div>
