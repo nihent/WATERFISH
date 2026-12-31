@@ -1,21 +1,49 @@
-MIT License
+WATERFISH Proprietary Source-Available License
+All Rights Reserved
 
-Copyright (c) 2026 WATERFISH Contributors
+Copyright (c) 2026 Nihent • India
+Made and developed by Nihent • India.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+This license governs the WATERFISH chess engine, its source code, neural
+network weights, documentation, website, binaries, and all associated files
+(collectively, the "Software").
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+1. PERMITTED USES
+   You are granted a limited, non-exclusive, non-transferable, revocable
+   permission ONLY to:
+   a) Play chess with or against the WATERFISH engine by any means (including
+      desktop apps, web browsers, chess GUIs, UCI interfaces, or APIs) for
+      personal, non-commercial use.
+   b) Download, view, and read the source code strictly for personal learning
+      and educational study.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+2. STRICTLY PROHIBITED USES
+   Without prior explicit written permission from the copyright holder
+   (Nihent • India), you are NOT permitted to:
+   a) Modify, alter, edit, patch, or change even a single line of the code,
+      weights, assets, documentation, or website.
+   b) Create derivative works, forks, or modified versions of the Software.
+   c) Sell, rent, lease, sublicense, commercialize, or charge for access to
+      the Software or any part of it.
+   d) Redistribute, republish, mirror, or share copies of the Software (whether
+      original or modified) as your own or via any other platform.
+   e) Claim ownership, authorship, or credit for the Software or any portion
+      of it, or remove, hide, alter, or replace any copyright, author, or
+      attribution notice stating that WATERFISH is made and developed by
+      Nihent • India.
+
+3. OWNERSHIP
+   All rights, title, and interest in and to the Software remain exclusively
+   with Nihent • India. Nothing in this license grants you any ownership rights
+   or any rights not expressly listed in Section 1.
+
+4. TERMINATION
+   Any violation of this license automatically and immediately terminates your
+   permission to use or hold copies of the Software.
+
+5. NO WARRANTY
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+   AUTHOR OR COPYRIGHT HOLDER (NIHENT • INDIA) BE LIABLE FOR ANY CLAIM,
+   DAMAGES, OR OTHER LIABILITY ARISING FROM THE USE OF THE SOFTWARE.
