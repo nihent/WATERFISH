@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Chess, Square } from 'chess.js';
-import { Volume2, VolumeX, Crown } from 'lucide-react';
+import { Crown } from 'lucide-react';
 
 interface ChessboardProps {
   fen: string;
@@ -12,7 +12,6 @@ interface ChessboardProps {
 
 const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
 const RANKS = ['8', '7', '6', '5', '4', '3', '2', '1'];
-const SOUND_STORAGE_KEY = 'waterfish.board.sound.v1';
 
 // Clean, high-contrast vector piece glyphs rendered in styled SVG
 // so there are zero external network asset dependencies and razor-sharp HiDPI rendering.
@@ -28,6 +27,7 @@ const PIECE_PATHS: Record<string, string> = {
 type SoundKind = 'move' | 'capture' | 'castle' | 'promo' | 'check' | 'checkmate' | 'draw';
 
 let sharedAudioCtx: AudioContext | null = null;
+let sharedNoiseBuffer: AudioBuffer | null = null;
 
 function getAudioCtx(): AudioContext | null {
   if (typeof window === 'undefined') return null;
@@ -44,30 +44,90 @@ function getAudioCtx(): AudioContext | null {
   return sharedAudioCtx;
 }
 
-function playTone(
+function getNoiseBuffer(ctx: AudioContext): AudioBuffer {
+  if (sharedNoiseBuffer && sharedNoiseBuffer.sampleRate === ctx.sampleRate) {
+    return sharedNoiseBuffer;
+  }
+  const len = Math.floor(ctx.sampleRate * 0.12);
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) {
+    data[i] = Math.random() * 2 - 1;
+  }
+  sharedNoiseBuffer = buf;
+  return buf;
+}
+
+// Short band-passed noise transient simulating wood-on-wood impact
+function playWoodClick(
+  ctx: AudioContext,
+  filterFreq: number,
+  q: number,
+  duration: number,
+  volume: number,
+  delay = 0
+) {
+  const start = ctx.currentTime + delay;
+  const src = ctx.createBufferSource();
+  src.buffer = getNoiseBuffer(ctx);
+
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.frequency.setValueAtTime(filterFreq, start);
+  filter.Q.setValueAtTime(q, start);
+
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(0.0001, start);
+  gain.gain.linearRampToValueAtTime(volume, start + 0.002);
+  gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+
+  src.connect(filter);
+  filter.connect(gain);
+  gain.connect(ctx.destination);
+  src.start(start);
+  src.stop(start + duration + 0.01);
+}
+
+// Damped low-mid body resonance simulating a hollow wooden chess board
+function playWoodBody(
   ctx: AudioContext,
   freqStart: number,
   freqEnd: number,
   duration: number,
   volume: number,
-  type: OscillatorType = 'triangle',
-  delay = 0
+  delay = 0,
+  type: OscillatorType = 'sine'
 ) {
-  const now = ctx.currentTime + delay;
+  const start = ctx.currentTime + delay;
   const osc = ctx.createOscillator();
   const gain = ctx.createGain();
   osc.type = type;
-  osc.frequency.setValueAtTime(freqStart, now);
+  osc.frequency.setValueAtTime(freqStart, start);
   if (freqEnd !== freqStart) {
-    osc.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), now + duration);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(35, freqEnd), start + duration);
   }
-  gain.gain.setValueAtTime(0.0001, now);
-  gain.gain.linearRampToValueAtTime(volume, now + 0.008);
-  gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+  gain.gain.setValueAtTime(0.0001, start);
+  gain.gain.linearRampToValueAtTime(volume, start + 0.003);
+  gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
   osc.connect(gain);
   gain.connect(ctx.destination);
-  osc.start(now);
-  osc.stop(now + duration + 0.02);
+  osc.start(start);
+  osc.stop(start + duration + 0.015);
+}
+
+function playWoodMove(ctx: AudioContext, delay = 0, gainScale = 1) {
+  // Crisp Chess.com / Lichess-style wooden piece placement
+  playWoodClick(ctx, 1350, 2.2, 0.028, 0.42 * gainScale, delay);
+  playWoodClick(ctx, 560, 1.4, 0.042, 0.24 * gainScale, delay);
+  playWoodBody(ctx, 195, 92, 0.055, 0.2 * gainScale, delay);
+}
+
+function playWoodCapture(ctx: AudioContext, delay = 0) {
+  // Slightly sharper, heavier wooden clack on capture
+  playWoodClick(ctx, 1950, 2.0, 0.032, 0.52, delay);
+  playWoodClick(ctx, 820, 1.5, 0.048, 0.32, delay);
+  playWoodBody(ctx, 155, 62, 0.075, 0.28, delay);
+  playWoodClick(ctx, 1450, 2.4, 0.022, 0.22, delay + 0.026);
 }
 
 function playBoardSound(kind: SoundKind) {
@@ -77,39 +137,35 @@ function playBoardSound(kind: SoundKind) {
 
     switch (kind) {
       case 'move':
-        // Warm wooden tap
-        playTone(ctx, 210, 95, 0.065, 0.16, 'triangle');
-        playTone(ctx, 520, 180, 0.03, 0.05, 'sine');
+        playWoodMove(ctx, 0, 1);
         break;
       case 'capture':
-        // Crisp resonant capture thud
-        playTone(ctx, 165, 62, 0.095, 0.24, 'triangle');
-        playTone(ctx, 680, 140, 0.05, 0.1, 'square');
+        playWoodCapture(ctx, 0);
         break;
       case 'castle':
-        playTone(ctx, 220, 100, 0.06, 0.15, 'triangle', 0);
-        playTone(ctx, 260, 115, 0.065, 0.16, 'triangle', 0.085);
+        playWoodMove(ctx, 0, 0.92);
+        playWoodMove(ctx, 0.095, 1.05);
         break;
       case 'promo':
-        playTone(ctx, 523.25, 523.25, 0.1, 0.11, 'sine', 0);
-        playTone(ctx, 659.25, 659.25, 0.1, 0.11, 'sine', 0.07);
-        playTone(ctx, 783.99, 783.99, 0.18, 0.12, 'sine', 0.14);
+        playWoodMove(ctx, 0, 0.95);
+        playWoodBody(ctx, 587.33, 587.33, 0.14, 0.08, 0.055, 'sine');
+        playWoodBody(ctx, 880, 880, 0.22, 0.07, 0.115, 'sine');
         break;
       case 'check':
-        playTone(ctx, 660, 587, 0.12, 0.13, 'triangle', 0);
-        playTone(ctx, 880, 784, 0.16, 0.1, 'sine', 0.055);
+        playWoodMove(ctx, 0, 0.9);
+        playWoodClick(ctx, 2600, 3.2, 0.03, 0.16, 0.02);
+        playWoodBody(ctx, 520, 460, 0.09, 0.07, 0.035, 'triangle');
         break;
       case 'checkmate':
-        // Dramatic resolved chord
-        playTone(ctx, 523.25, 523.25, 0.26, 0.12, 'triangle', 0);
-        playTone(ctx, 659.25, 659.25, 0.28, 0.1, 'triangle', 0.08);
-        playTone(ctx, 783.99, 783.99, 0.32, 0.1, 'sine', 0.16);
-        playTone(ctx, 1046.5, 1046.5, 0.55, 0.11, 'sine', 0.24);
-        playTone(ctx, 261.63, 261.63, 0.65, 0.14, 'triangle', 0.24);
+        playWoodCapture(ctx, 0);
+        // Subtle, clean game-end chord
+        playWoodBody(ctx, 392.0, 392.0, 0.36, 0.085, 0.07, 'sine');
+        playWoodBody(ctx, 493.88, 493.88, 0.4, 0.075, 0.13, 'sine');
+        playWoodBody(ctx, 587.33, 587.33, 0.52, 0.08, 0.19, 'sine');
         break;
       case 'draw':
-        playTone(ctx, 392, 392, 0.18, 0.09, 'sine', 0);
-        playTone(ctx, 349.23, 349.23, 0.28, 0.09, 'sine', 0.14);
+        playWoodMove(ctx, 0, 0.85);
+        playWoodBody(ctx, 349.23, 329.63, 0.28, 0.07, 0.07, 'sine');
         break;
     }
   } catch {
@@ -124,16 +180,6 @@ function countPieces(fen: string): number {
     if (/[prnbqkPRNBQK]/.test(ch)) count++;
   }
   return count;
-}
-
-function loadSoundEnabled(): boolean {
-  try {
-    const raw = window.localStorage.getItem(SOUND_STORAGE_KEY);
-    if (raw === null) return true;
-    return raw !== '0';
-  } catch {
-    return true;
-  }
 }
 
 function PieceSvg({
@@ -208,12 +254,9 @@ export const Chessboard: React.FC<ChessboardProps> = ({
   const [dragFrom, setDragFrom] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState<string | null>(null);
   const [markedSquares, setMarkedSquares] = useState<Set<string>>(() => new Set());
-  const [soundEnabled, setSoundEnabled] = useState<boolean>(() => loadSoundEnabled());
   const [mateOverlayDismissed, setMateOverlayDismissed] = useState(false);
 
   const prevFenRef = useRef<string | null>(null);
-  const soundEnabledRef = useRef<boolean>(soundEnabled);
-  soundEnabledRef.current = soundEnabled;
 
   const chess = useMemo(() => {
     try {
@@ -252,8 +295,6 @@ export const Chessboard: React.FC<ChessboardProps> = ({
 
     setMarkedSquares(new Set());
     setMateOverlayDismissed(false);
-
-    if (!soundEnabledRef.current) return;
 
     if (isCheckmate) {
       playBoardSound('checkmate');
@@ -305,19 +346,6 @@ export const Chessboard: React.FC<ChessboardProps> = ({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
-
-  const toggleSound = () => {
-    setSoundEnabled((prev) => {
-      const next = !prev;
-      try {
-        window.localStorage.setItem(SOUND_STORAGE_KEY, next ? '1' : '0');
-      } catch {
-        // Ignore storage errors
-      }
-      if (next) playBoardSound('move');
-      return next;
-    });
-  };
 
   const activeSource = dragFrom ?? selected;
   const legalTargets = useMemo(() => {
@@ -439,21 +467,7 @@ export const Chessboard: React.FC<ChessboardProps> = ({
   const winnerLabel = chess.turn() === 'w' ? 'Black wins' : 'White wins';
 
   return (
-    <div className="group relative aspect-square w-full select-none overflow-hidden rounded-lg border border-line bg-graphite shadow-2xl">
-      {/* Subtle sound toggle tucked in top-right corner */}
-      <button
-        type="button"
-        onClick={(e) => {
-          e.stopPropagation();
-          toggleSound();
-        }}
-        title={soundEnabled ? 'Mute board sounds' : 'Enable board sounds'}
-        aria-label={soundEnabled ? 'Mute board sounds' : 'Enable board sounds'}
-        className="absolute right-1.5 top-1.5 z-10 flex h-6 w-6 items-center justify-center rounded-md border border-white/10 bg-obsidian/70 text-zinc-300 opacity-50 backdrop-blur-sm transition hover:border-accent/60 hover:text-white hover:opacity-100 group-hover:opacity-90"
-      >
-        {soundEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
-      </button>
-
+    <div className="relative aspect-square w-full select-none overflow-hidden rounded-lg border border-line bg-graphite shadow-2xl">
       <div className="grid h-full w-full grid-cols-8 grid-rows-8">
         {displayRanks.map((rank, rIdx) =>
           displayFiles.map((file, fIdx) => {
